@@ -57,7 +57,10 @@ export function loadConfig(configPath?: string): GatewayConfig {
     const config = yaml.load(content) as GatewayConfig;
 
     if (!config?.systems?.length) {
-      throw new Error('配置文件中没有定义任何系统 (systems)');
+      // 没有预配置系统，返回空列表（运行时动态注册）
+      console.error('[Config] 配置文件中没有定义任何系统，可通过 system_register 工具动态注册');
+      cachedConfig = { systems: [] };
+      return cachedConfig;
     }
 
     // 校验必填字段
@@ -74,6 +77,12 @@ export function loadConfig(configPath?: string): GatewayConfig {
     return config;
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
+    // 配置文件不存在时，返回空列表而非抛错
+    if (msg.includes('ENOENT') || msg.includes('no such file')) {
+      console.error('[Config] 未找到配置文件，启动为无状态模式（运行时动态注册系统）');
+      cachedConfig = { systems: [] };
+      return cachedConfig;
+    }
     throw new Error(`加载配置文件失败: ${msg}`);
   }
 }

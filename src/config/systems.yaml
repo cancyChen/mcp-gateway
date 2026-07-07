@@ -61,6 +61,48 @@ systems:
             description: 项目 ID
             required: true
 
+  # ── Playwright 交互式认证系统示例 ──
+  # 适用于没有 OAuth2 clientId、或登录流程复杂（验证码/2FA/滑块）的系统
+  # 首次登录会打开浏览器让用户手动操作，登录后自动保存会话
+  #
+  # 浏览器引擎说明（无需用户手动安装）：
+  #   - 默认使用 Playwright 内置 Chromium，首次运行时自动下载（约 150MB）
+  #   - 设 channel: chrome 可直接使用系统已安装的 Chrome，无需下载
+  #   - 设 channel: msedge 可直接使用系统已安装的 Edge，无需下载
+  - name: complex-sso-app
+    description: 复杂 SSO 系统示例
+    baseUrl: https://app2.example.com
+    auth:
+      type: playwright
+      playwright:
+        # 登录页 URL（必填）
+        loginUrl: https://sso.example.com/login
+        # 登录成功标志：URL 包含此字符串则认为登录成功（必填）
+        successUrl: dashboard
+        # 会话探测 URL：发 GET 请求检查会话是否仍有效（可选）
+        probeUrl: https://app2.example.com/api/user/profile
+        # 会话持久化文件路径（可选，默认 ~/.mcp-gateway/sessions/{systemName}.json）
+        # storageState: /path/to/session.json
+        # 可选：录制脚本路径，有则自动执行，失败降级交互式
+        # script: ./scripts/login-complex-sso.ts
+        # 会话有效期（毫秒，默认 30 分钟）
+        expiresIn: 1800000
+        # 浏览器渠道（可选）：chrome / msedge / chromium（默认）
+        # 设为 chrome 或 msedge 时使用系统已安装的浏览器，无需额外下载
+        # channel: chrome
+        # 浏览器可执行文件路径（可选，优先级高于 channel）
+        # executablePath: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+    tools:
+      - name: get_data
+        method: GET
+        path: /api/data
+        description: 查询数据列表
+        params:
+          keyword:
+            type: string
+            description: 搜索关键字
+            required: false
+
   # ── 用户名密码认证系统示例 ──
   - name: legacy-erp
     description: ERP 系统（旧版）

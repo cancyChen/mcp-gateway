@@ -12,7 +12,12 @@
     "start": "node dist/index.js",
     "inspect": "npx @modelcontextprotocol/inspector dist/index.js"
   },
-  "keywords": ["mcp", "gateway", "sso", "oauth2"],
+  "keywords": [
+    "mcp",
+    "gateway",
+    "sso",
+    "oauth2"
+  ],
   "author": "",
   "license": "MIT",
   "devEngines": {
@@ -28,6 +33,7 @@
     "express": "^4.21.0",
     "js-yaml": "^4.1.0",
     "open": "^10.1.0",
+    "playwright": "^1.61.1",
     "tough-cookie": "^5.0.0",
     "zod": "^3.24.0"
   },

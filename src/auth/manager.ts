@@ -8,6 +8,7 @@ import type { AuthProvider, AuthCredentials } from './types.js';
 import { SSOProvider } from './sso-provider.js';
 import { JWTProvider } from './jwt-provider.js';
 import { BasicProvider } from './basic-provider.js';
+import { PlaywrightProvider } from './playwright-provider.js';
 
 export class AuthManager {
   private providers = new Map<string, AuthProvider>();
@@ -72,6 +73,26 @@ export class AuthManager {
   }
 
   /**
+   * 注销系统并清除其 Provider
+   */
+  unregisterSystem(systemName: string): void {
+    const provider = this.providers.get(systemName);
+    if (provider) {
+      provider.logout();
+      this.providers.delete(systemName);
+      console.error(`[AuthManager] 已注销系统: ${systemName}`);
+    }
+  }
+
+  /**
+   * 获取指定系统的配置类型信息
+   */
+  getSystemAuthType(systemName: string): string | undefined {
+    const provider = this.providers.get(systemName);
+    return provider?.constructor.name;
+  }
+
+  /**
    * 登出指定系统
    */
   logout(systemName: string): void {
@@ -98,6 +119,8 @@ export class AuthManager {
         return new JWTProvider(systemName, auth);
       case 'basic':
         return new BasicProvider(systemName, auth);
+      case 'playwright':
+        return new PlaywrightProvider(systemName, auth);
       default:
         throw new Error(`不支持的认证类型: ${(auth as AuthConfig).type}`);
     }
