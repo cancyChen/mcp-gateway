@@ -1,0 +1,82 @@
+# MCP Gateway 系统配置
+# 每个内部系统定义在这里，Gateway 自动注册为 MCP Tools
+#
+# 使用方式：
+#   1. 复制下方示例，替换为你自己的系统地址和认证信息
+#   2. 启动 Gateway 后自动注册为 MCP Tools
+#   3. 在 AI 客户端（Claude/Cursor）中配置此 MCP Server 即可
+
+systems:
+  # ── SSO (OAuth2) 认证系统示例 ──
+  - name: my-sso-app
+    description: SSO 认证系统示例
+    baseUrl: https://app.example.com
+    auth:
+      type: sso
+      sso:
+        # OAuth2 Authorization Server 端点
+        authorizeUrl: https://sso.example.com/oauth2/authorize
+        tokenUrl: https://sso.example.com/oauth2/token
+        # 可选：统一登录门户（登录成功后跳转 OAuth2 授权）
+        loginPortal: https://sso.example.com/login
+        clientId: your-client-id
+        # clientSecret: your-client-secret  # 如需要可配在环境变量
+        scope: user_id
+        callbackPort: 9527
+    tools:
+      - name: chat
+        method: POST
+        path: /api/chat
+        description: 与 AI 助手对话
+        body:
+          message:
+            type: string
+            description: 对话消息内容
+            required: true
+
+  # ── JWT 认证系统示例 ──
+  - name: project-manager
+    description: 项目管理系统
+    baseUrl: https://pm.example.com
+    auth:
+      type: jwt
+      jwt:
+        loginUrl: https://pm.example.com/api/auth/login
+        refreshUrl: https://pm.example.com/api/auth/refresh
+        tokenField: access_token
+        refreshField: refresh_token
+        expiresIn: 3600
+    tools:
+      - name: list_projects
+        method: GET
+        path: /api/projects
+        description: 查询项目列表
+      - name: get_project_detail
+        method: GET
+        path: /api/projects/{projectId}
+        description: 查询项目详情
+        params:
+          projectId:
+            type: string
+            description: 项目 ID
+            required: true
+
+  # ── 用户名密码认证系统示例 ──
+  - name: legacy-erp
+    description: ERP 系统（旧版）
+    baseUrl: https://erp.example.com
+    auth:
+      type: basic
+      basic:
+        loginUrl: https://erp.example.com/api/login
+        cookieName: SESSION_ID
+    tools:
+      - name: query_inventory
+        method: GET
+        path: /api/inventory
+        description: 查询库存信息
+        params:
+          keyword:
+            type: string
+            description: 搜索关键字
+            required: false

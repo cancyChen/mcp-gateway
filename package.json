@@ -1,0 +1,41 @@
+{
+  "name": "mcp-gateway",
+  "version": "0.1.0",
+  "description": "MCP Gateway - 统一认证网关，让 AI 快速接入内部系统",
+  "type": "module",
+  "bin": {
+    "mcp-gateway": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "inspect": "npx @modelcontextprotocol/inspector dist/index.js"
+  },
+  "keywords": ["mcp", "gateway", "sso", "oauth2"],
+  "author": "",
+  "license": "MIT",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^11.9.0",
+      "onFail": "download"
+    }
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "axios": "^1.7.9",
+    "express": "^4.21.0",
+    "js-yaml": "^4.1.0",
+    "open": "^10.1.0",
+    "tough-cookie": "^5.0.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
