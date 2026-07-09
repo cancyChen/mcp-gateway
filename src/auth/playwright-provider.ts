@@ -40,6 +40,8 @@ interface StorageState {
 
 interface SessionInfo {
   cookies: Record<string, string>;
+  /** 从 localStorage 提取的 Bearer Token（如 "Bearer eyJ..."） */
+  authorization?: string;
   storageStatePath: string;
   expiresAt: number;
 }
@@ -81,6 +83,10 @@ export class PlaywrightProvider implements AuthProvider {
     }
 
     const creds: AuthCredentials = {};
+
+    if (this.session.authorization) {
+      creds.authorization = this.session.authorization;
+    }
 
     if (Object.keys(this.session.cookies).length > 0) {
       creds.cookies = this.session.cookies;
@@ -133,14 +139,18 @@ export class PlaywrightProvider implements AuthProvider {
       }
 
       // 4. 提取会话并保存
-      const cookies = this.extractCookiesFromStorageState(storageStatePath);
-      if (Object.keys(cookies).length === 0) {
-        console.error(`[${this.systemName}] 登录成功但未获取到 cookies`);
+      const storageState = this.readStorageState(storageStatePath);
+      const cookies = this.extractCookiesFromStorageState(storageState);
+      const authorization = this.extractTokenFromStorageState(storageState);
+
+      if (Object.keys(cookies).length === 0 && !authorization) {
+        console.error(`[${this.systemName}] 登录成功但未获取到 cookies 或 token`);
         return false;
       }
 
       this.session = {
         cookies,
+        authorization,
         storageStatePath,
         expiresAt: Date.now() + this.sessionTTL,
       };
@@ -178,14 +188,17 @@ export class PlaywrightProvider implements AuthProvider {
    */
   private async tryRestoreSession(storageStatePath: string): Promise<boolean> {
     try {
-      const cookies = this.extractCookiesFromStorageState(storageStatePath);
-      if (Object.keys(cookies).length === 0) {
+      const storageState = this.readStorageState(storageStatePath);
+      const cookies = this.extractCookiesFromStorageState(storageState);
+      const authorization = this.extractTokenFromStorageState(storageState);
+
+      if (Object.keys(cookies).length === 0 && !authorization) {
         return false;
       }
 
       // 如果有探测 URL，验证会话是否仍然有效
       if (this.config.probeUrl) {
-        const valid = await this.probeSession(cookies);
+        const valid = await this.probeSession(cookies, authorization);
         if (!valid) {
           return false;
         }
@@ -193,6 +206,7 @@ export class PlaywrightProvider implements AuthProvider {
 
       this.session = {
         cookies,
+        authorization,
         storageStatePath,
         expiresAt: Date.now() + this.sessionTTL,
       };
@@ -205,14 +219,24 @@ export class PlaywrightProvider implements AuthProvider {
   /**
    * 用 axios 发送探测请求，检查会话是否仍然有效
    */
-  private async probeSession(cookies: Record<string, string>): Promise<boolean> {
+  private async probeSession(
+    cookies: Record<string, string>,
+    authorization?: string
+  ): Promise<boolean> {
     try {
-      const cookieStr = Object.entries(cookies)
-        .map(([k, v]) => `${k}=${v}`)
-        .join('; ');
+      const headers: Record<string, string> = {};
+
+      if (Object.keys(cookies).length > 0) {
+        headers['Cookie'] = Object.entries(cookies)
+          .map(([k, v]) => `${k}=${v}`)
+          .join('; ');
+      }
+      if (authorization) {
+        headers['Authorization'] = authorization;
+      }
 
       await axios.get(this.config.probeUrl!, {
-        headers: { Cookie: cookieStr },
+        headers,
         timeout: 10000,
         validateStatus: (status) => status >= 200 && status < 400,
       });
@@ -344,20 +368,89 @@ export class PlaywrightProvider implements AuthProvider {
   }
 
   /**
-   * 从 storageState JSON 文件提取 cookies 为 name-value 字典
+   * 读取并解析 storageState JSON 文件
    */
-  private extractCookiesFromStorageState(storageStatePath: string): Record<string, string> {
+  private readStorageState(storageStatePath: string): StorageState {
     const content = readFileSync(storageStatePath, 'utf-8');
-    const state = JSON.parse(content) as StorageState;
+    return JSON.parse(content) as StorageState;
+  }
 
+  /**
+   * 从 storageState 提取 cookies（按 domain 过滤）
+   * 只保留与目标 baseUrl 域名匹配的 cookie
+   */
+  private extractCookiesFromStorageState(state: StorageState): Record<string, string> {
     const cookies: Record<string, string> = {};
-    if (state.cookies && Array.isArray(state.cookies)) {
-      for (const cookie of state.cookies) {
-        if (cookie.name && cookie.value) {
-          cookies[cookie.name] = cookie.value;
+    if (!state.cookies || !Array.isArray(state.cookies)) {
+      return cookies;
+    }
+
+    // 获取目标域名用于过滤（从 baseUrl 解析）
+    const targetDomain = this.getTargetDomain();
+
+    for (const cookie of state.cookies) {
+      if (!cookie.name || !cookie.value) continue;
+
+      // 如果有目标域名，检查 cookie 的 domain 是否匹配
+      if (targetDomain && cookie.domain) {
+        const cookieDomain = cookie.domain.replace(/^\./, '');
+        if (!targetDomain.endsWith(cookieDomain)) {
+          continue; // 跳过不匹配的 cookie
+        }
+      }
+
+      cookies[cookie.name] = cookie.value;
+    }
+    return cookies;
+  }
+
+  /**
+   * 从 storageState 的 localStorage 中提取 Bearer Token
+   * 需要配置 tokenSource 指定 origin 和 key
+   */
+  private extractTokenFromStorageState(state: StorageState): string | undefined {
+    if (!this.config.tokenSource) return undefined;
+
+    const { origin, key } = this.config.tokenSource;
+
+    if (!state.origins || !Array.isArray(state.origins)) return undefined;
+
+    for (const entry of state.origins) {
+      if (entry.origin !== origin) continue;
+
+      if (!entry.localStorage || !Array.isArray(entry.localStorage)) continue;
+
+      for (const item of entry.localStorage) {
+        if (item.name === key && item.value) {
+          // storageState 中 localStorage 值可能带 JSON 引号，需去除
+          let token = item.value;
+          if (token.startsWith('"') && token.endsWith('"')) {
+            token = JSON.parse(token);
+          }
+          // 自动补全 Bearer 前缀
+          return token.startsWith('Bearer ') ? token : `Bearer ${token}`;
         }
       }
     }
-    return cookies;
+
+    console.error(`[${this.systemName}] 未在 localStorage 中找到 token: origin=${origin}, key=${key}`);
+    return undefined;
+  }
+
+  /**
+   * 从 baseUrl 解析目标域名，用于 cookie domain 过滤
+   */
+  private getTargetDomain(): string | undefined {
+    try {
+      // baseUrl 可能在 SystemConfig 中，这里通过 config 无法获取
+      // 使用 tokenSource.origin 或 probeUrl 作为备选
+      const urlStr = this.config.tokenSource?.origin || this.config.probeUrl;
+      if (urlStr) {
+        return new URL(urlStr).hostname;
+      }
+    } catch {
+      // ignore
+    }
+    return undefined;
   }
 }

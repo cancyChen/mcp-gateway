@@ -82,6 +82,14 @@ export interface PlaywrightAuthConfig {
     channel?: 'chrome' | 'msedge' | 'chromium';
     /** 浏览器可执行文件路径（可选，优先级高于 channel） */
     executablePath?: string;
+    /** 从 localStorage 提取 Bearer Token 的配置（可选）
+     *  适用于前端将 JWT 存在 localStorage 的场景 */
+    tokenSource?: {
+      /** localStorage 所属的 origin，如 https://ai.h3c.com */
+      origin: string;
+      /** localStorage 的 key 名，如 token */
+      key: string;
+    };
   };
 }
 

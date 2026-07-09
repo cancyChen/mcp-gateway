@@ -122,3 +122,109 @@ systems:
             type: string
             description: 搜索关键字
             required: false
+
+  # ── H3C AI Copilot ──
+  # 使用 Playwright 交互式认证（H3C OAuth2 redirect_uri 白名单限制，SSO 模式无法用 localhost 回调）
+  # 前端: https://ai.h3c.com  后端 API: https://api-ai.h3c.com/assistant
+  - name: ai-copilot
+    description: H3C AI Copilot 智能助手
+    baseUrl: https://api-ai.h3c.com/assistant
+    auth:
+      type: playwright
+      playwright:
+        loginUrl: https://nsso.h3c.com/ssoLogin?redirect_url=aHR0cHM6Ly9hcGluc3NvLmgzYy5jb20vb2F1dGgyL2F1dGhvcml6ZT9jbGllbnRfaWQ9YWktY29waWxvdCZyZXNwb25zZV90eXBlPWNvZGUmcmVkaXJlY3RfdXJpPWh0dHBzJTNBJTJGJTJGYWkuaDNjLmNvbSUyRmNoYXQmc2NvcGU9dXNlcl9pZCZzdGF0ZT1haS1jb3BpbG90&netArea=OUT
+        successUrl: ai.h3c.com
+        channel: msedge
+        expiresIn: 1800000
+        # 从 localStorage 提取 API Bearer Token（ai.h3c.com 前端将 JWT 存在 localStorage.token）
+        tokenSource:
+          origin: https://ai.h3c.com
+          key: token
+    tools:
+      - name: create_session
+        method: POST
+        path: /api/ai/session/create
+        description: 创建新的对话会话
+        body:
+          multipleChat:
+            type: boolean
+            description: 是否多轮对话
+            required: false
+          requestType:
+            type: string
+            description: "模型类型，如 DEEPSEEK_V3"
+            required: false
+          requestSource:
+            type: string
+            description: 请求来源
+            required: false
+          title:
+            type: string
+            description: 会话标题
+            required: false
+      - name: stream_chat
+        method: POST
+        path: /api/ai/assistant/stream/chat
+        description: 与 AI 助手进行流式对话（SSE），支持 createSession=true 自动创建会话
+        body:
+          sessionId:
+            type: string
+            description: 会话 ID（通过 create_session 获取，或留空配合 createSession=true）
+            required: false
+          chatInfo:
+            type: object
+            description: '对话信息，如 {"content":"你好","role":"user"}'
+            required: true
+          multipleChat:
+            type: boolean
+            description: 是否多轮对话
+            required: false
+          requestType:
+            type: string
+            description: "模型类型，可选: DEEPSEEK_V3, CHATGPT_5.5, CHATGPT_5.5_INSTANT 等"
+            required: false
+          requestSource:
+            type: string
+            description: 请求来源
+            required: false
+          temperatureLevel:
+            type: string
+            description: "温度等级，如 BALANCE"
+            required: false
+          createSession:
+            type: boolean
+            description: 是否自动创建会话
+            required: false
+          isThink:
+            type: boolean
+            description: 是否开启深度思考
+            required: false
+          isNetSearch:
+            type: boolean
+            description: 是否开启联网搜索
+            required: false
+          isSearch:
+            type: boolean
+            description: 是否开启内部搜索
+            required: false
+      - name: update_model_config
+        method: POST
+        path: /api/ai/session/model/config/update
+        description: 更新会话的模型配置
+        body:
+          modelType:
+            type: string
+            description: 模型类型
+            required: true
+          sessionId:
+            type: string
+            description: 会话 ID
+            required: true
+          temperatureLevel:
+            type: string
+            description: 温度等级
+            required: false
+          plugCode:
+            type: string
+            description: 插件代码
+            required: false

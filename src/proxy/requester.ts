@@ -72,7 +72,16 @@ export class ProxyRequester {
       const body: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(args)) {
         if (!tool.path.includes(`{${key}}`)) {
-          body[key] = value;
+          // 自动解析 JSON 字符串（MCP 传入的 object 类型参数可能是字符串）
+          if (typeof value === 'string' && (value.startsWith('{') || value.startsWith('['))) {
+            try {
+              body[key] = JSON.parse(value);
+            } catch {
+              body[key] = value;
+            }
+          } else {
+            body[key] = value;
+          }
         }
       }
       config.data = body;
@@ -93,9 +102,17 @@ export class ProxyRequester {
           this.authManager.logout(system.name);
           const newCreds = await this.authManager.getCredentials(system.name);
 
-          // 用新凭据重试一次
+          // 用新凭据重试（同时更新 Authorization 和 Cookie）
           if (newCreds.authorization) {
             config.headers['Authorization'] = newCreds.authorization;
+          }
+          if (newCreds.cookies && Object.keys(newCreds.cookies).length > 0) {
+            config.headers['Cookie'] = Object.entries(newCreds.cookies)
+              .map(([k, v]) => `${k}=${v}`)
+              .join('; ');
+          }
+          if (newCreds.headers) {
+            Object.assign(config.headers, newCreds.headers);
           }
           const retryResp = await axios(config);
           return retryResp.data;
