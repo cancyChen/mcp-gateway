@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * MCP Gateway 入口
  * 支持通过 systems.yaml 预加载系统，也支持运行时动态注册/注销系统

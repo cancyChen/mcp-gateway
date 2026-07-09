@@ -1,31 +1,48 @@
 {
-  "name": "mcp-gateway",
-  "version": "0.1.0",
-  "description": "MCP Gateway - 统一认证网关，让 AI 快速接入内部系统",
+  "name": "mcp-auth-gateway",
+  "version": "0.1.1",
+  "description": "MCP Gateway - 统一认证网关，让 AI 快速接入企业内部系统。支持 SSO(OAuth2+PKCE)、JWT(自动刷新)、用户名密码认证，配置驱动自动注册 MCP Tools。",
   "type": "module",
   "bin": {
-    "mcp-gateway": "./dist/index.js"
+    "mcp-auth-gateway": "./dist/index.js"
   },
+  "files": [
+    "dist/",
+    "src/config/systems.yaml",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
-    "inspect": "npx @modelcontextprotocol/inspector dist/index.js"
+    "inspect": "npx @modelcontextprotocol/inspector dist/index.js",
+    "prepublishOnly": "pnpm build"
   },
   "keywords": [
     "mcp",
+    "model-context-protocol",
     "gateway",
     "sso",
-    "oauth2"
+    "oauth2",
+    "jwt",
+    "authentication",
+    "ai",
+    "claude",
+    "cursor",
+    "internal-tools"
   ],
-  "author": "",
+  "author": "cancyChen",
   "license": "MIT",
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "^11.9.0",
-      "onFail": "download"
-    }
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cancyChen/mcp-gateway.git"
+  },
+  "homepage": "https://github.com/cancyChen/mcp-gateway#readme",
+  "bugs": {
+    "url": "https://github.com/cancyChen/mcp-gateway/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
